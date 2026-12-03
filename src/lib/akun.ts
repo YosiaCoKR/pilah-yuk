@@ -132,7 +132,7 @@ export function periksaLupa(hp: string): string | undefined {
 /** Kode 6 angka dari SMS — dipakai daftar dan lupa sandi. */
 export function periksaKode(kode: string): string | undefined {
   const k = kode.replace(/\s/g, "");
-  if (!k) return "Masukkan kode 6 angka dari SMS.";
+  if (!k) return "Masukkan kode 6 angka dari WhatsApp.";
   if (!/^\d{6}$/.test(k)) return "Kodenya 6 angka, tanpa huruf.";
 }
 

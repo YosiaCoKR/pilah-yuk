@@ -80,7 +80,7 @@ export const GALAT_SESI_HABIS =
   "Sesi kamu sudah berakhir. Masuk lagi untuk melanjutkan.";
 
 export const GALAT_KODE =
-  "Kodenya salah atau sudah kedaluwarsa. Periksa SMS terbaru, atau minta kode baru.";
+  "Kodenya salah atau sudah kedaluwarsa. Periksa pesan WhatsApp terbaru, atau minta kode baru.";
 
 export const GALAT_HP_TERDAFTAR =
   "Nomor ini sudah terdaftar. Masuk saja pakai nomor yang sama.";

@@ -30,7 +30,7 @@ const METODE: {
     id: "ewallet",
     nama: "E-wallet",
     terbaca: "Buka aplikasinya, tinggal setujui pembayaran.",
-    pilihan: ["GoPay", "OVO", "DANA", "ShopeePay"],
+    pilihan: ["DANA", "ShopeePay", "LinkAja"],
   },
   {
     id: "va",
@@ -48,7 +48,7 @@ export function FormBayar({ paket }: { paket: Plan }) {
   const [metode, setMetode] = useState<Metode>("qris");
   const [kanal, setKanal] = useState<Record<Metode, string>>({
     qris: "",
-    ewallet: "GoPay",
+    ewallet: "DANA",
     va: "BCA",
   });
   const [tersalin, setTersalin] = useState(false);
@@ -90,7 +90,7 @@ export function FormBayar({ paket }: { paket: Plan }) {
   }
 
   /*
-    Pembayaran terbaca sendiri: webhook Midtrans menandai tagihan, layar ini
+    Pembayaran terbaca sendiri: webhook Xendit menandai tagihan, layar ini
     menanyakannya berkala. Selama belum dibayar API menjawab 404.
     ponytail: polling 4 detik; ganti Supabase Realtime kalau perlu seketika.
   */
@@ -247,7 +247,7 @@ export function FormBayar({ paket }: { paket: Plan }) {
             {metode === "qris" && (
               <div className="flex flex-col items-center gap-2 text-center">
                 {tagihan?.qrUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element -- gambar QR dari Midtrans, bukan aset kita */
+                  /* eslint-disable-next-line @next/next/no-img-element -- QR dari server (data URL), bukan aset statis */
                   <img
                     src={tagihan.qrUrl}
                     alt={`Kode QRIS untuk ${rupiah(paket.price)}`}

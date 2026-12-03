@@ -16,7 +16,7 @@ import {
   type PenyediaAkun,
 } from "../akun";
 import { buatApp } from "../app";
-import { badanCharge, type Gateway } from "../pembayaran";
+import { badanPermintaan, type Gateway } from "../pembayaran";
 import type { Db } from "../db";
 import * as schema from "../db/schema";
 
@@ -79,18 +79,20 @@ export async function beriHakSupabase(klien: PGlite) {
 /**
  * Penyedia pembayaran tiruan untuk pemeriksaan.
  *
- * Tetap melewati `badanCharge`, jadi kanal yang tidak dilayani Core API
- * (Mandiri, OVO, DANA) ditolak di sini sama seperti di produksi — tiruan yang
+ * Tetap melewati `badanPermintaan`, jadi kanal yang tidak dilayani Xendit
+ * (GoPay, OVO) ditolak di sini sama seperti di produksi — tiruan yang
  * meluluskan semuanya akan menyembunyikan justru aturan itu.
+ *
+ * `dimatikan` mencatat providerRef yang dibatalkan: `XD-<kode tagihan>`.
  */
 export function buatGatewayTiruan(): Gateway & { dimatikan: string[] } {
   const dimatikan: string[] = [];
   return {
     dimatikan,
     tagih: async (p) => {
-      badanCharge(p);
+      badanPermintaan(p);
       return {
-        providerRef: `MT-${p.code}`,
+        providerRef: `XD-${p.code}`,
         qrUrl: p.method === "qris" ? `https://contoh.test/qr/${p.code}` : null,
         vaNumber: p.method === "va_bank" ? "8277081234567890" : null,
         deeplink:
@@ -99,8 +101,8 @@ export function buatGatewayTiruan(): Gateway & { dimatikan: string[] } {
             : null,
       };
     },
-    batalkan: async (code) => {
-      dimatikan.push(code);
+    batalkan: async (providerRef) => {
+      dimatikan.push(providerRef);
       return true;
     },
   };
@@ -184,8 +186,8 @@ export function buatAkunTiruan(
 
 /* `null` = tanpa penyedia (menguji gagal-tertutup). Bukan `undefined`:
    parameter berdefault tetap jatuh ke defaultnya saat diberi undefined. */
-/** Server key tiruan: dipakai menghitung tanda tangan webhook di pemeriksaan. */
-export const KUNCI_UJI = "SB-Mid-server-UJICOBA";
+/** Token webhook tiruan: dikirim sebagai `x-callback-token` di pemeriksaan. */
+export const TOKEN_UJI = "token-webhook-ujicoba";
 
 export async function siapkan(gateway: Gateway | null = buatGatewayTiruan()) {
   const klien = new PGlite();
@@ -203,7 +205,7 @@ export async function siapkan(gateway: Gateway | null = buatGatewayTiruan()) {
 
   const db = drizzle(klien, { schema, casing: "snake_case" }) as unknown as Db;
   const akun = buatAkunTiruan(klien);
-  const app = buatApp(db, gateway ?? undefined, KUNCI_UJI, akun);
+  const app = buatApp(db, gateway ?? undefined, TOKEN_UJI, akun);
 
   async function panggil(
     method: string,

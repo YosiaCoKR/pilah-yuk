@@ -5,7 +5,7 @@ import type { Db } from "../db";
 import { bentrokDengan } from "../galat";
 import { payments, subscriptionPlans, subscriptions } from "../db/schema";
 import { geserHari, lamaPeriode, ringkasLangganan } from "../langganan";
-import { GalatBayar, type Gateway, badanCharge } from "../pembayaran";
+import { GalatBayar, type Gateway, badanPermintaan } from "../pembayaran";
 
 const BadanBayar = t.Object({
   planId: t.String({ format: "uuid" }),
@@ -377,8 +377,7 @@ export const ruteLangganan = (db: Db, gateway?: Gateway) =>
            tagihan berikutnya lewat index satu-menggantung. */
         if (!gateway) {
           return status(503, {
-            pesan:
-              "Pembayaran belum tersambung. Hubungi pengurus RW dulu, ya.",
+            pesan: "Pembayaran belum tersambung. Hubungi pengurus RW dulu, ya.",
           });
         }
 
@@ -399,11 +398,11 @@ export const ruteLangganan = (db: Db, gateway?: Gateway) =>
           });
         }
 
-        /* Kanal diperiksa SEBELUM menulis: `badanCharge` murni, dan kanal
-           yang tidak dilayani Core API (Mandiri, OVO, DANA) sebaiknya ditolak
-           tanpa meninggalkan tagihan gagal di riwayat warga. */
+        /* Kanal diperiksa SEBELUM menulis: `badanPermintaan` murni, dan kanal
+           yang tidak dilayani (GoPay, OVO) sebaiknya ditolak tanpa
+           meninggalkan tagihan gagal di riwayat warga. */
         try {
-          badanCharge({
+          badanPermintaan({
             code: "PY-INV-0000",
             amount: paket.price,
             method: body.method,
@@ -431,7 +430,7 @@ export const ruteLangganan = (db: Db, gateway?: Gateway) =>
           `expired` di basis data.
 
           Menandainya di sini saja adalah separuh pekerjaan: kode QRIS-nya
-          tetap hidup di Midtrans, dan warga yang memindainya tetap membayar
+          tetap hidup di Xendit, dan warga yang memindainya tetap membayar
           tagihan yang sudah tidak berlaku. Dipanggil di luar transaksi karena
           ini panggilan jaringan.
 
@@ -441,16 +440,22 @@ export const ruteLangganan = (db: Db, gateway?: Gateway) =>
           lagi `pending` tidak mengaktifkan apa pun.
         */
         const menggantung = await db
-          .select({ id: payments.id, code: payments.code })
+          .select({ id: payments.id, providerRef: payments.providerRef })
           .from(payments)
           .where(
-            and(eq(payments.userId, penggunaId), eq(payments.status, "pending")),
+            and(
+              eq(payments.userId, penggunaId),
+              eq(payments.status, "pending"),
+            ),
           );
 
         const gagalDimatikan: string[] = [];
         for (const lama of menggantung) {
+          /* Tanpa providerRef, tagihannya tidak pernah sampai ke penyedia —
+             tidak ada yang perlu dimatikan di sana. */
+          if (!lama.providerRef) continue;
           try {
-            await gateway.batalkan(lama.code);
+            await gateway.batalkan(lama.providerRef);
           } catch {
             gagalDimatikan.push(lama.id);
           }

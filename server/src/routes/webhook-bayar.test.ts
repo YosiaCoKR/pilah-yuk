@@ -2,7 +2,7 @@
  * Webhook pembayaran: pintu tempat "lunas" diputuskan.
  *
  * Yang dijaga di sini, berurutan sesuai akibatnya kalau jebol:
- * - tanda tangan palsu → siapa pun berlangganan gratis;
+ * - token palsu → siapa pun berlangganan gratis;
  * - notifikasi yang dikirim ulang → periode bertambah dua kali dari satu bayar;
  * - ganti paket → dua baris aktif, atau paket lama tidak pernah turun.
  *
@@ -10,8 +10,13 @@
  */
 import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
-import { tandaTangan } from "../pembayaran";
-import { KUNCI_UJI, berlangganan, lulus, siapkan, tanggalISO } from "../test/bantu";
+import {
+  TOKEN_UJI,
+  berlangganan,
+  lulus,
+  siapkan,
+  tanggalISO,
+} from "../test/bantu";
 
 const WARGA = "11111111-1111-1111-1111-111111111111";
 
@@ -24,24 +29,33 @@ async function skenario(opsi: Parameters<typeof berlangganan>[3] = {}) {
   return { ...alat, paket };
 }
 
-/** Notifikasi Midtrans yang tanda tangannya sah. */
+/** Notifikasi `payment.*` Xendit v3 untuk satu tagihan. */
 const notifikasi = (
-  orderId: string,
+  referenceId: string,
   amount: number,
-  transactionStatus: string,
-  tambahan: Record<string, string> = {},
-) => {
-  const gross = `${amount}.00`;
-  return {
-    order_id: orderId,
-    status_code: "200",
-    gross_amount: gross,
-    signature_key: tandaTangan(orderId, "200", gross, KUNCI_UJI),
-    transaction_status: transactionStatus,
-    transaction_id: "MT-NOTIF-1",
-    ...tambahan,
-  };
-};
+  event = "payment.capture",
+  statusBayar = "SUCCEEDED",
+  failureCode?: string,
+) => ({
+  event,
+  business_id: "603f1c4172bbe840979fd408",
+  created: "2026-12-03T07:28:23.731Z",
+  data: {
+    payment_id: "py-uji",
+    reference_id: referenceId,
+    payment_request_id: `XD-${referenceId}`,
+    type: "PAY",
+    country: "ID",
+    currency: "IDR",
+    request_amount: amount,
+    capture_method: "AUTOMATIC",
+    channel_code: "QRIS",
+    status: statusBayar,
+    ...(failureCode ? { failure_code: failureCode } : {}),
+  },
+});
+
+const SAH = { "x-callback-token": TOKEN_UJI };
 
 const buatTagihan = async (
   panggil: Awaited<ReturnType<typeof siapkan>>["panggil"],
@@ -54,36 +68,40 @@ const buatTagihan = async (
     })
   ).body.data;
 
-/* --- tanda tangan --- */
+/* --- token --- */
 {
   const { panggil, klien, paket } = await skenario({ status: "kedaluwarsa" });
   const tagihan = await buatTagihan(panggil, paket.id);
+  const lunas = notifikasi(tagihan.code, tagihan.amount);
 
-  /* Satu baris curl tanpa tanda tangan yang benar = langganan gratis. */
-  let r = await panggil("POST", "/api/webhook/midtrans", {
-    body: {
-      order_id: tagihan.code,
-      status_code: "200",
-      gross_amount: `${tagihan.amount}.00`,
-      signature_key: "palsu",
-      transaction_status: "settlement",
-    },
+  /* Satu baris curl tanpa token yang benar = langganan gratis. */
+  let r = await panggil("POST", "/api/webhook/xendit", { body: lunas });
+  assert.equal(r.status, 401, "tanpa token harus ditolak");
+  r = await panggil("POST", "/api/webhook/xendit", {
+    body: lunas,
+    kepala: { "x-callback-token": "palsu" },
   });
-  assert.equal(r.status, 401, "tanda tangan palsu harus ditolak");
-  lulus("tanda tangan palsu → 401");
+  assert.equal(r.status, 401, "token palsu harus ditolak");
+  lulus("tanpa token / token palsu → 401");
 
-  /* Nominal diubah sedikit: tanda tangannya ikut berubah, jadi tidak cocok. */
-  r = await panggil("POST", "/api/webhook/midtrans", {
-    body: { ...notifikasi(tagihan.code, tagihan.amount, "settlement"), gross_amount: "1000.00" },
+  /* Token tidak mengikat nominal, jadi nominalnya diperiksa sendiri. */
+  r = await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(tagihan.code, 1000),
+    kepala: SAH,
   });
-  assert.equal(r.status, 401, "nominal yang diubah membatalkan tanda tangan");
-  lulus("nominal diubah → tanda tangan tidak lagi cocok → 401");
+  assert.equal(r.status, 409, "nominal berbeda tidak boleh jadi lunas");
+  lulus("nominal tidak cocok → 409");
 
-  r = await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi("PY-INV-0000", tagihan.amount, "settlement"),
+  r = await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi("PY-INV-0000", tagihan.amount),
+    kepala: SAH,
   });
-  assert.equal(r.status, 404, "order_id tak dikenal jangan ditelan jadi sukses");
-  lulus("order_id tak dikenal → 404");
+  assert.equal(
+    r.status,
+    404,
+    "reference_id tak dikenal jangan ditelan jadi sukses",
+  );
+  lulus("reference_id tak dikenal → 404");
   await klien.close();
 }
 
@@ -94,8 +112,9 @@ const buatTagihan = async (
   });
   const tagihan = await buatTagihan(panggil, paket.id);
 
-  let r = await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(tagihan.code, tagihan.amount, "settlement"),
+  let r = await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(tagihan.code, tagihan.amount),
+    kepala: SAH,
   });
   assert.equal(r.status, 200);
   assert.equal(r.body.data.status, "paid");
@@ -106,7 +125,7 @@ const buatTagihan = async (
     .where(eq(schema.payments.code, tagihan.code));
   assert.equal(lunas.status, "paid");
   assert.ok(lunas.paidAt, "lunas harus bertanggal — struk tanpa tanggal bayar");
-  lulus("settlement → tagihan lunas & bertanggal");
+  lulus("payment.capture SUCCEEDED → tagihan lunas & bertanggal");
 
   r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
   assert.equal(r.body.data.status, "aktif", "langganan harus hidup sendiri");
@@ -114,10 +133,11 @@ const buatTagihan = async (
   assert.equal(r.body.data.endDate, tagihan.periodEnd);
   lulus("langganan jadi aktif otomatis, gerbang pesan terbuka");
 
-  /* Midtrans PASTI mengirim ulang. Diproses dua kali = periode dua kali. */
+  /* Xendit PASTI mengirim ulang saat jawaban kita lambat. Diproses dua kali = periode dua kali. */
   const sebelum = r.body.data.endDate;
-  const ulang = await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(tagihan.code, tagihan.amount, "settlement"),
+  const ulang = await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(tagihan.code, tagihan.amount),
+    kepala: SAH,
   });
   assert.equal(ulang.status, 200, "kiriman ulang dijawab tenang, bukan galat");
   r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
@@ -145,8 +165,9 @@ const buatTagihan = async (
   const tagihan = await buatTagihan(panggil, paket.id);
   assert.equal(tagihan.perpanjangan, true);
 
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(tagihan.code, tagihan.amount, "settlement"),
+  await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(tagihan.code, tagihan.amount),
+    kepala: SAH,
   });
   const r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
   assert.equal(r.body.data.status, "aktif");
@@ -177,8 +198,9 @@ const buatTagihan = async (
     .returning();
 
   const tagihan = await buatTagihan(panggil, paketLain.id);
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(tagihan.code, tagihan.amount, "settlement"),
+  await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(tagihan.code, tagihan.amount),
+    kepala: SAH,
   });
 
   const baris = await db.select().from(schema.subscriptions);
@@ -207,15 +229,20 @@ const buatTagihan = async (
     status: "kedaluwarsa",
   });
 
-  for (const [status, jadi, cocok] of [
-    ["deny", "failed", /[Ss]aldo/],
-    ["expire", "expired", /habis/],
+  for (const [kode, jadi, cocok] of [
+    ["INSUFFICIENT_BALANCE", "failed", /[Ss]aldo/],
+    ["PAYMENT_REQUEST_EXPIRED", "expired", /habis/],
   ] as const) {
     const tagihan = await buatTagihan(panggil, paket.id);
-    const r = await panggil("POST", "/api/webhook/midtrans", {
-      body: notifikasi(tagihan.code, tagihan.amount, status, {
-        status_message: "Saldo tidak cukup.",
-      }),
+    const r = await panggil("POST", "/api/webhook/xendit", {
+      body: notifikasi(
+        tagihan.code,
+        tagihan.amount,
+        "payment.failure",
+        "FAILED",
+        kode,
+      ),
+      kepala: SAH,
     });
     assert.equal(r.status, 200);
     const [baris] = await db
@@ -230,26 +257,18 @@ const buatTagihan = async (
      kehilangan pilihan paketnya. */
   let r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
   assert.equal(r.body.data.bolehPesan, false);
-  lulus("deny → failed, expire → expired, sebabnya tersimpan");
-
-  /* capture tanpa fraud_status accept = jalur kartu yang ditolak FDS. */
-  const kartu = await buatTagihan(panggil, paket.id);
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(kartu.code, kartu.amount, "capture", {
-      fraud_status: "deny",
-    }),
-  });
-  const [barisKartu] = await db
-    .select()
-    .from(schema.payments)
-    .where(eq(schema.payments.code, kartu.code));
-  assert.equal(barisKartu.status, "failed", "capture + fraud deny bukan lunas");
-  lulus("capture dengan fraud_status deny → gagal, bukan lunas");
+  lulus("saldo kurang → failed, kedaluwarsa → expired, sebabnya tersimpan");
 
   /* pending tidak menggerakkan apa pun. */
   const nunggu = await buatTagihan(panggil, paket.id);
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(nunggu.code, nunggu.amount, "pending"),
+  await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(
+      nunggu.code,
+      nunggu.amount,
+      "payment.authorization",
+      "AUTHORIZED",
+    ),
+    kepala: SAH,
   });
   const [barisNunggu] = await db
     .select()
@@ -258,7 +277,7 @@ const buatTagihan = async (
   assert.equal(barisNunggu.status, "pending");
   r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
   assert.notEqual(r.body.data.status, "aktif");
-  lulus("pending → tidak ada yang bergerak");
+  lulus("authorization → tidak ada yang bergerak");
   await klien.close();
 }
 
@@ -267,7 +286,7 @@ const buatTagihan = async (
 /*
   Eksploit yang pernah lolos di sini, berurutan:
 
-  1. warga pilih paket murah  → tagihan A, QR-nya hidup di Midtrans;
+  1. warga pilih paket murah  → tagihan A, QR-nya hidup di penyedia;
   2. warga ganti ke paket mahal → A ditandai expired, baris langganan DITIMPA
      jadi paket mahal, tagihan B terbit;
   3. warga memindai QR A yang masih hidup dan membayar Rp45.000;
@@ -279,8 +298,14 @@ const buatTagihan = async (
   hanya tagihan `pending` yang boleh mengaktifkan langganan.
 */
 {
-  const { panggil, klien, db, schema, gateway, paket: murah } =
-    await skenario({ status: "kedaluwarsa", kuota: 4 });
+  const {
+    panggil,
+    klien,
+    db,
+    schema,
+    gateway,
+    paket: murah,
+  } = await skenario({ status: "kedaluwarsa", kuota: 4 });
   const [mahal] = await db
     .insert(schema.subscriptionPlans)
     .values({
@@ -297,21 +322,32 @@ const buatTagihan = async (
 
   /* Lapis pertama: QR A dimatikan di penyedia, bukan cuma di basis data. */
   assert.ok(
-    (gateway as unknown as { dimatikan: string[] }).dimatikan.includes(A.code),
+    (gateway as unknown as { dimatikan: string[] }).dimatikan.includes(
+      `XD-${A.code}`,
+    ),
     "tagihan yang ditinggalkan harus dibatalkan di penyedia juga",
   );
   lulus("ganti paket → tagihan lama dimatikan di penyedia");
 
   /* Lapis kedua: seandainya QR A tetap terbayar. */
-  const r = await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(A.code, A.amount, "settlement"),
+  const r = await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(A.code, A.amount),
+    kepala: SAH,
   });
-  assert.equal(r.status, 200, "dijawab tenang supaya Midtrans berhenti mengulang");
+  assert.equal(
+    r.status,
+    200,
+    "dijawab tenang supaya Xendit berhenti mengulang",
+  );
   assert.equal(r.body.data.perluDitinjau, true, "uang masuk harus ditandai");
 
   const saya = (await panggil("GET", "/api/langganan/saya", { sebagai: WARGA }))
     .body.data;
-  assert.notEqual(saya.status, "aktif", "tagihan mati tidak mengaktifkan apa pun");
+  assert.notEqual(
+    saya.status,
+    "aktif",
+    "tagihan mati tidak mengaktifkan apa pun",
+  );
   assert.equal(saya.bolehPesan, false, "dan tidak membuka gerbang pesan");
 
   const [barisA] = await db
@@ -325,11 +361,14 @@ const buatTagihan = async (
     /pengembalian dana/i,
     "uangnya nyata — harus ada jejak yang bisa dicari pengurus",
   );
-  lulus("bayar tagihan yang ditinggalkan → nol langganan, ditandai perlu refund");
+  lulus(
+    "bayar tagihan yang ditinggalkan → nol langganan, ditandai perlu refund",
+  );
 
   /* Dan yang benar tetap jalan: bayar B memberi paket B, bukan paket lain. */
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(B.code, B.amount, "settlement"),
+  await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(B.code, B.amount),
+    kepala: SAH,
   });
   const setelah = (
     await panggil("GET", "/api/langganan/saya", { sebagai: WARGA })
@@ -344,7 +383,13 @@ const buatTagihan = async (
 /* Paket yang diaktifkan diambil dari TAGIHAN, bukan dari baris langganan yang
    bisa sudah ditimpa pilihan lain. */
 {
-  const { panggil, klien, db, schema, paket: murah } = await skenario({
+  const {
+    panggil,
+    klien,
+    db,
+    schema,
+    paket: murah,
+  } = await skenario({
     status: "kedaluwarsa",
     kuota: 4,
   });
@@ -368,8 +413,9 @@ const buatTagihan = async (
     .set({ status: "pending" })
     .where(eq(schema.payments.code, A.code));
 
-  await panggil("POST", "/api/webhook/midtrans", {
-    body: notifikasi(A.code, A.amount, "settlement"),
+  await panggil("POST", "/api/webhook/xendit", {
+    body: notifikasi(A.code, A.amount),
+    kepala: SAH,
   });
   const saya = (await panggil("GET", "/api/langganan/saya", { sebagai: WARGA }))
     .body.data;

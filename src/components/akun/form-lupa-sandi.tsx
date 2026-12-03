@@ -96,7 +96,7 @@ export function FormLupaSandi() {
         <Isian
           id={`${id}-hp`}
           label="Nomor HP"
-          bantuan="Kami kirim kode 6 angka lewat SMS ke nomor ini."
+          bantuan="Kami kirim kode 6 angka lewat WhatsApp ke nomor ini."
           value={hp}
           onChange={(v) => {
             setHp(v);
@@ -124,13 +124,13 @@ export function FormLupaSandi() {
         className="rounded-kartu border border-line bg-card p-3 text-[13px] leading-snug text-ink-2"
       >
         Kalau <span className="font-semibold text-ink">{terkirim}</span>{" "}
-        terdaftar, kodenya sudah dikirim lewat SMS. Biasanya sampai dalam satu
-        menit.
+        terdaftar, kodenya sudah dikirim lewat WhatsApp. Biasanya sampai dalam
+        satu menit.
       </p>
 
       <Isian
         id={`${id}-kode`}
-        label="Kode dari SMS"
+        label="Kode dari WhatsApp"
         bantuan="6 angka."
         value={isi.kode}
         onChange={ubah("kode")}

@@ -9,7 +9,7 @@ export default function LupaSandiPage() {
     <RangkaAkun>
       <Kop
         judul="Lupa kata sandi"
-        keterangan="Atur ulang pakai kode SMS"
+        keterangan="Atur ulang pakai kode WhatsApp"
         kembali="/masuk"
       />
       <main>

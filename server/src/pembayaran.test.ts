@@ -1,142 +1,186 @@
 /**
- * Perakitan permintaan & pembacaan jawaban Midtrans.
+ * Perakitan permintaan & pembacaan jawaban Xendit Payments API v3.
  *
- * Contoh JSON di bawah DISALIN dari dokumen Midtrans Core API, bukan
- * dikarang: bentuk jawaban VA berbeda antara BCA (`va_numbers[]`) dan Permata
- * (`permata_va_number`), dan itu beda yang paling mudah salah diingat.
+ * Bentuk jawaban di bawah mengikuti contoh di dokumen Xendit
+ * (docs.xendit.co/apidocs/create-payment-request): instruksi bayar ada di
+ * `actions[]` dan dibedakan lewat `descriptor`, bukan lewat nama kolom.
  *
  * Jalankan: npm run test:bayar
  */
 import assert from "node:assert/strict";
-import { GalatBayar, bacaJawaban, badanCharge } from "./pembayaran";
+import {
+  GalatBayar,
+  artiNotifikasi,
+  bacaJawaban,
+  badanPermintaan,
+  tokenCocok,
+} from "./pembayaran";
 import { lulus } from "./test/bantu";
 
 const dasar = { code: "PY-INV-4712", amount: 45_000 } as const;
+const KEMBALI = "https://pilah.test/langganan/status";
+const umum = {
+  reference_id: "PY-INV-4712",
+  type: "PAY",
+  country: "ID",
+  currency: "IDR",
+  request_amount: 45_000,
+  capture_method: "AUTOMATIC",
+};
 
 /* --- badan permintaan --- */
-assert.deepEqual(
-  badanCharge({ ...dasar, method: "qris", channel: null }),
-  {
-    payment_type: "qris",
-    transaction_details: { order_id: "PY-INV-4712", gross_amount: 45_000 },
-    qris: { acquirer: "gopay" },
-  },
-);
-/* order_id = kode tagihan kita: percobaan yang terkirim dua kali ditolak
-   Midtrans sebagai order_id kembar, bukan jadi dua transaksi. */
-assert.equal(
-  (badanCharge({ ...dasar, method: "qris", channel: null })
-    .transaction_details as { order_id: string }).order_id,
-  dasar.code,
-);
-lulus("qris: payment_type qris, order_id = kode tagihan");
-
-assert.deepEqual(badanCharge({ ...dasar, method: "va_bank", channel: "BCA" }), {
-  payment_type: "bank_transfer",
-  transaction_details: { order_id: "PY-INV-4712", gross_amount: 45_000 },
-  bank_transfer: { bank: "bca" },
+assert.deepEqual(badanPermintaan({ ...dasar, method: "qris", channel: null }), {
+  ...umum,
+  channel_code: "QRIS",
 });
-/* Permata tidak menerima objek bank_transfer — payment_type-nya sendiri. */
-assert.deepEqual(
-  badanCharge({ ...dasar, method: "va_bank", channel: "Permata" }),
-  {
-    payment_type: "permata",
-    transaction_details: { order_id: "PY-INV-4712", gross_amount: 45_000 },
-  },
-);
-assert.deepEqual(
-  badanCharge({ ...dasar, method: "ewallet", channel: "GoPay" }),
-  {
-    payment_type: "gopay",
-    transaction_details: { order_id: "PY-INV-4712", gross_amount: 45_000 },
-  },
-);
-lulus("va bank & e-wallet: bca, permata, gopay terpetakan benar");
+lulus("qris: channel QRIS, reference_id = kode tagihan");
 
-/* Kanal yang tidak dilayani Core API ditolak, TIDAK dialihkan diam-diam:
-   warga yang menekan "DANA" lalu menerima nomor VA bank akan menganggap
-   aplikasinya rusak. */
+assert.deepEqual(
+  badanPermintaan({ ...dasar, method: "va_bank", channel: "BCA" }),
+  {
+    ...umum,
+    channel_code: "BCA_VIRTUAL_ACCOUNT",
+    channel_properties: { display_name: "Pilah Yuk" },
+  },
+);
+assert.equal(
+  badanPermintaan({ ...dasar, method: "va_bank", channel: "Mandiri" })
+    .channel_code,
+  "MANDIRI_VIRTUAL_ACCOUNT",
+);
+lulus("va bank: BCA & Mandiri terpetakan ke kode kanal Xendit");
+
+assert.deepEqual(
+  badanPermintaan(
+    { ...dasar, method: "ewallet", channel: "ShopeePay" },
+    KEMBALI,
+  ),
+  {
+    ...umum,
+    channel_code: "SHOPEEPAY",
+    channel_properties: {
+      success_return_url: KEMBALI,
+      failure_return_url: KEMBALI,
+    },
+  },
+);
+lulus("e-wallet: membawa alamat kembali ke aplikasi setelah disetujui");
+
+/* Kanal yang tidak dilayani ditolak, TIDAK dialihkan diam-diam: warga yang
+   menekan "OVO" lalu menerima nomor VA bank akan menganggap aplikasinya
+   rusak. */
 for (const [method, channel] of [
-  ["ewallet", "DANA"],
+  ["ewallet", "GoPay"],
   ["ewallet", "OVO"],
-  ["va_bank", "Mandiri"],
+  ["va_bank", "Jago"],
 ] as const) {
   assert.throws(
-    () => badanCharge({ ...dasar, method, channel }),
+    () => badanPermintaan({ ...dasar, method, channel }),
     (e: unknown) => e instanceof GalatBayar && e.salahPilihan,
     `${channel} harus ditolak sebagai salah pilihan, bukan dialihkan`,
   );
 }
-lulus("DANA, OVO, Mandiri → ditolak sebagai salah pilihan (bukan dialihkan)");
+lulus("GoPay, OVO, bank tak dikenal → ditolak sebagai salah pilihan");
 
-/* --- jawaban: contoh dari dokumen Midtrans --- */
+/* --- jawaban --- */
 assert.deepEqual(
   bacaJawaban({
-    status_code: "201",
-    status_message: "Success, Bank Transfer transaction is created",
-    transaction_id: "be03df7d-2f97-4c8c-a53c-8959f1b67295",
-    transaction_status: "pending",
-    va_numbers: [{ bank: "bca", va_number: "812785002530231" }],
+    payment_request_id: "pr-90392f42-d98a-49ef-a7f3-abcezas123",
+    status: "ACCEPTING_PAYMENTS",
+    actions: [
+      {
+        type: "PRESENT_TO_CUSTOMER",
+        descriptor: "VIRTUAL_ACCOUNT_NUMBER",
+        value: "1251255",
+      },
+    ],
   }),
   {
-    providerRef: "be03df7d-2f97-4c8c-a53c-8959f1b67295",
-    qrUrl: null,
-    vaNumber: "812785002530231",
+    providerRef: "pr-90392f42-d98a-49ef-a7f3-abcezas123",
+    qrString: null,
+    vaNumber: "1251255",
     deeplink: null,
   },
 );
-assert.equal(
-  bacaJawaban({
-    status_code: "201",
-    transaction_id: "035ca76c-b814-4264-9e63-68142351df83",
-    transaction_status: "pending",
-    permata_va_number: "850003072869607",
-  }).vaNumber,
-  "850003072869607",
-  "Permata mengembalikan nomornya di kolom lain, bukan di va_numbers[]",
-);
-lulus("jawaban VA: va_numbers[] (BCA) dan permata_va_number terbaca dua-duanya");
+lulus("jawaban VA: nomor terbaca dari actions[]");
 
 assert.equal(
   bacaJawaban({
-    status_code: "201",
-    transaction_id: "0d8178e1-c6c7-4ab4-81a6-893be9d924ab",
-    transaction_status: "pending",
+    payment_request_id: "pr-1",
+    status: "REQUIRES_ACTION",
     actions: [
       {
-        name: "generate-qr-code",
-        url: "https://api.midtrans.com/v2/qris/0d8178e1/qr-code",
-      },
-      {
-        name: "generate-qr-code-v2",
-        url: "https://api.midtrans.com/v4/qris/A1202/qr-code",
+        type: "PRESENT_TO_CUSTOMER",
+        descriptor: "QR_STRING",
+        value: "00020101021226",
       },
     ],
-  }).qrUrl,
-  "https://api.midtrans.com/v2/qris/0d8178e1/qr-code",
-  "diambil generate-qr-code, bukan versi mana pun yang kebetulan pertama",
+  }).qrString,
+  "00020101021226",
 );
-lulus("jawaban QRIS: url generate-qr-code terbaca");
+lulus("jawaban QRIS: teks QR terbaca");
 
-/* Transaksi yang DITOLAK tetap dijawab dengan badan lengkap. Hanya membaca
-   nomornya akan membuat tagihan yang ditolak terlihat siap dibayar. */
+/* Web lebih dulu dari deeplink: laptop tidak bisa membuka deeplink. */
+assert.equal(
+  bacaJawaban({
+    payment_request_id: "pr-2",
+    status: "REQUIRES_ACTION",
+    actions: [
+      {
+        type: "REDIRECT_CUSTOMER",
+        descriptor: "DEEPLINK_URL",
+        value: "dana://x",
+      },
+      { type: "REDIRECT_CUSTOMER", descriptor: "WEB_URL", value: "https://x" },
+    ],
+  }).deeplink,
+  "https://x",
+);
+lulus("jawaban e-wallet: WEB_URL dipilih sebelum DEEPLINK_URL");
+
+/* Permintaan yang langsung GAGAL tetap dijawab dengan badan lengkap. Hanya
+   membaca aksinya akan membuat tagihan gagal terlihat siap dibayar. */
 assert.throws(
   () =>
     bacaJawaban({
-      status_code: "201",
-      status_message: "Transaction is denied",
-      transaction_id: "abc",
-      transaction_status: "deny",
-      va_numbers: [{ bank: "bca", va_number: "812785002530231" }],
+      payment_request_id: "pr-3",
+      status: "FAILED",
+      failure_code: "INSUFFICIENT_BALANCE",
+      actions: [{ descriptor: "VIRTUAL_ACCOUNT_NUMBER", value: "1251255" }],
     }),
-  (e: unknown) => e instanceof GalatBayar && !e.salahPilihan,
-  "status deny harus jadi galat walau nomor VA-nya ada",
+  (e: unknown) =>
+    e instanceof GalatBayar && !e.salahPilihan && /[Ss]aldo/.test(e.pesan),
+  "status FAILED harus jadi galat walau nomor VA-nya ada",
 );
 assert.throws(
-  () => bacaJawaban({ status_code: "201", transaction_status: "pending" }),
+  () => bacaJawaban({ status: "REQUIRES_ACTION" }),
   GalatBayar,
-  "tanpa transaction_id tidak ada kunci idempoten webhook",
+  "tanpa payment_request_id tagihan tidak bisa dibatalkan nanti",
 );
-lulus("status deny & tanpa transaction_id → galat, bukan tagihan siap bayar");
+lulus("FAILED & tanpa payment_request_id → galat, bukan tagihan siap bayar");
+
+/* --- webhook --- */
+assert.equal(tokenCocok("rahasia", "rahasia"), true);
+assert.equal(tokenCocok("rahasi", "rahasia"), false, "beda panjang tetap aman");
+assert.equal(tokenCocok("", "rahasia"), false);
+lulus("token webhook: hanya yang persis sama yang cocok");
+
+assert.deepEqual(artiNotifikasi("payment.capture", "SUCCEEDED"), {
+  jadi: "paid",
+});
+assert.deepEqual(artiNotifikasi("payment.authorization", "AUTHORIZED"), {
+  jadi: "pending",
+});
+assert.deepEqual(
+  artiNotifikasi("payment.failure", "FAILED", "INSUFFICIENT_BALANCE"),
+  { jadi: "failed", sebab: "Saldo tidak cukup." },
+);
+assert.equal(
+  artiNotifikasi("payment.failure", "FAILED", "PAYMENT_REQUEST_EXPIRED").jadi,
+  "expired",
+);
+lulus(
+  "arti notifikasi: capture → lunas, authorization → menunggu, failure → gagal",
+);
 
 console.log("\nSemua pemeriksaan penyedia pembayaran lulus.");

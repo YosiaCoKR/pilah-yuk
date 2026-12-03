@@ -2,70 +2,63 @@ import { and, eq, ne } from "drizzle-orm";
 import { Elysia, status, t } from "elysia";
 import type { Db } from "../db";
 import { payments, subscriptions } from "../db/schema";
-import { artiNotifikasi, tandaTangan, tandaTanganCocok } from "../pembayaran";
+import { artiNotifikasi, tokenCocok } from "../pembayaran";
 
 /*
-  Bentuk notifikasi Midtrans, hanya kolom yang dipakai. Sengaja longgar — ini
-  masukan dari luar, dan menolak notifikasi sungguhan karena ada kolom baru di
-  sisi Midtrans berarti langganan yang sudah dibayar tidak pernah aktif.
+  Bentuk notifikasi `payment.*` Xendit v3, hanya kolom yang dipakai. Sengaja
+  longgar — ini masukan dari luar, dan menolak notifikasi sungguhan karena ada
+  kolom baru di sisi Xendit berarti langganan yang sudah dibayar tidak pernah
+  aktif.
 */
 const BadanNotifikasi = t.Object({
-  order_id: t.String({ minLength: 1, maxLength: 120 }),
-  status_code: t.String({ minLength: 1, maxLength: 10 }),
-  gross_amount: t.String({ minLength: 1, maxLength: 32 }),
-  signature_key: t.String({ minLength: 1, maxLength: 256 }),
-  transaction_status: t.String({ minLength: 1, maxLength: 40 }),
-  transaction_id: t.Optional(t.String({ maxLength: 120 })),
-  fraud_status: t.Optional(t.String({ maxLength: 40 })),
-  status_message: t.Optional(t.String({ maxLength: 500 })),
+  event: t.String({ minLength: 1, maxLength: 60 }),
+  data: t.Object({
+    reference_id: t.String({ minLength: 1, maxLength: 255 }),
+    payment_request_id: t.Optional(t.String({ maxLength: 120 })),
+    status: t.String({ minLength: 1, maxLength: 40 }),
+    request_amount: t.Number(),
+    failure_code: t.Optional(t.String({ maxLength: 120 })),
+  }),
 });
 
 /**
- * Notifikasi pembayaran dari Midtrans.
+ * Notifikasi pembayaran dari Xendit.
  *
- * TIDAK memakai `auth`: yang memanggil adalah Midtrans, yang tidak punya
- * identitas warga. Yang menggantikannya adalah tanda tangan di badan
- * permintaan — diperiksa sebelum satu baris pun dibaca dari basis data.
+ * TIDAK memakai `auth`: yang memanggil adalah Xendit, yang tidak punya
+ * identitas warga. Yang menggantikannya adalah token di header
+ * `x-callback-token` — diperiksa sebelum satu baris pun dibaca dari basis
+ * data.
  *
  * Dipasang sebagai instance sendiri, bukan di dalam grup langganan, justru
  * supaya `auth` yang di sana tidak pernah bisa terbawa ke sini — dan supaya
  * jelas dari strukturnya bahwa ini pintu publik.
  */
-export const ruteWebhookBayar = (db: Db, serverKey?: string) =>
+export const ruteWebhookBayar = (db: Db, tokenWebhook?: string) =>
   new Elysia({ prefix: "/webhook" }).post(
-    "/midtrans",
-    async ({ body }) => {
-      /* Tanpa kunci, tanda tangan tidak bisa diperiksa — dan notifikasi yang
-         tidak bisa diperiksa tidak boleh menggerakkan apa pun. */
-      if (!serverKey) {
+    "/xendit",
+    async ({ body, headers }) => {
+      /* Tanpa token, asal notifikasi tidak bisa diperiksa — dan notifikasi
+         yang tidak bisa diperiksa tidak boleh menggerakkan apa pun. */
+      if (!tokenWebhook) {
         return status(503, { pesan: "Webhook pembayaran belum tersambung." });
       }
-
-      const sah = tandaTanganCocok(
-        body.signature_key,
-        tandaTangan(
-          body.order_id,
-          body.status_code,
-          body.gross_amount,
-          serverKey,
-        ),
-      );
-      if (!sah) {
+      if (!tokenCocok(headers["x-callback-token"] ?? "", tokenWebhook)) {
         /* Jawaban sependek mungkin: apa pun yang disebut di sini membantu
            penebak berikutnya memperbaiki tebakannya. */
-        return status(401, { pesan: "Tanda tangan tidak sah." });
+        return status(401, { pesan: "Token webhook tidak sah." });
       }
 
+      const n = body.data;
       const [tagihan] = await db
         .select()
         .from(payments)
-        .where(eq(payments.code, body.order_id));
-      /* Bukan 200: order_id yang tidak dikenal berarti webhook ini menunjuk ke
-         lingkungan yang salah, dan itu harus terlihat di dashboard Midtrans
-         alih-alih tenggelam sebagai "sukses". */
+        .where(eq(payments.code, n.reference_id));
+      /* Bukan 200: reference_id yang tidak dikenal berarti webhook ini
+         menunjuk ke lingkungan yang salah, dan itu harus terlihat di dasbor
+         Xendit alih-alih tenggelam sebagai "sukses". */
       if (!tagihan) return status(404, { pesan: "Tagihan tidak dikenal." });
 
-      /* Midtrans mengirim ulang notifikasi yang sama. Yang sudah lunas tidak
+      /* Xendit mengirim ulang notifikasi yang sama. Yang sudah lunas tidak
          diproses dua kali: periode langganan akan bertambah dua kali dari satu
          kali pembayaran. */
       if (tagihan.status === "paid") {
@@ -84,15 +77,11 @@ export const ruteWebhookBayar = (db: Db, serverKey?: string) =>
 
         Uangnya nyata, jadi tidak ditelan diam-diam: sebabnya ditulis di baris
         tagihan supaya pengurus bisa menemukannya dan mengembalikan dananya.
-        Dijawab 200 supaya Midtrans berhenti mengirim ulang — tidak ada yang
+        Dijawab 200 supaya Xendit berhenti mengirim ulang — tidak ada yang
         bisa diperbaiki dengan mencoba lagi.
       */
       if (tagihan.status !== "pending") {
-        const arti = artiNotifikasi(
-          body.transaction_status,
-          body.fraud_status,
-          body.status_message,
-        );
+        const arti = artiNotifikasi(body.event, n.status, n.failure_code);
         if (arti.jadi === "paid") {
           await db
             .update(payments)
@@ -111,21 +100,17 @@ export const ruteWebhookBayar = (db: Db, serverKey?: string) =>
         return { data: { code: tagihan.code, status: tagihan.status } };
       }
 
-      /* Tanda tangan sudah menjamin nominalnya datang dari Midtrans untuk
-         order ini. Kalau tetap berbeda dari catatan kita, yang salah ada di
-         tempat lain — dan menandai lunas atas jumlah yang tidak kita tagih
-         bukan cara menyelesaikannya. */
-      if (Math.round(Number(body.gross_amount)) !== tagihan.amount) {
+      /* Token sudah menjamin notifikasinya datang dari Xendit. Kalau nominalnya
+         tetap berbeda dari catatan kita, yang salah ada di tempat lain — dan
+         menandai lunas atas jumlah yang tidak kita tagih bukan cara
+         menyelesaikannya. */
+      if (Math.round(n.request_amount) !== tagihan.amount) {
         return status(409, {
           pesan: "Nominal notifikasi tidak cocok dengan tagihan.",
         });
       }
 
-      const arti = artiNotifikasi(
-        body.transaction_status,
-        body.fraud_status,
-        body.status_message,
-      );
+      const arti = artiNotifikasi(body.event, n.status, n.failure_code);
 
       if (arti.jadi === "pending") {
         return { data: { code: tagihan.code, status: tagihan.status } };
@@ -151,7 +136,7 @@ export const ruteWebhookBayar = (db: Db, serverKey?: string) =>
             /* Kunci idempoten. Saat tagihan dibuat lewat API kita, kolom ini
                sudah terisi; notifikasi yang datang untuk tagihan tanpa
                provider_ref (mis. dibuat ulang manual) tetap mengisinya. */
-            providerRef: tagihan.providerRef ?? body.transaction_id ?? null,
+            providerRef: tagihan.providerRef ?? n.payment_request_id ?? null,
           })
           .where(eq(payments.id, tagihan.id))
           .returning();

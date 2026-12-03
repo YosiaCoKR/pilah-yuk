@@ -360,7 +360,7 @@ export const FAQ: Faq[] = [
     topik: "Langganan & pembayaran",
     tanya: "Pembayaran apa saja yang diterima?",
     jawab:
-      "QRIS, e-wallet (GoPay, OVO, DANA, ShopeePay), dan transfer virtual account bank. Langganan aktif otomatis begitu pembayaran terkonfirmasi.",
+      "QRIS (bisa dipindai dari GoPay, OVO, dan m-banking), e-wallet (DANA, ShopeePay, LinkAja), dan transfer virtual account bank. Langganan aktif otomatis begitu pembayaran terkonfirmasi.",
   },
   {
     topik: "Langganan & pembayaran",
@@ -384,6 +384,6 @@ export const FAQ: Faq[] = [
     topik: "Akun & channel",
     tanya: "Lupa kata sandi?",
     jawab:
-      "Di layar Masuk, pilih “Lupa kata sandi”, masukkan nomor HP, lalu ketik kode yang dikirim lewat SMS.",
+      "Di layar Masuk, pilih “Lupa kata sandi”, masukkan nomor HP, lalu ketik kode yang dikirim lewat WhatsApp.",
   },
 ];

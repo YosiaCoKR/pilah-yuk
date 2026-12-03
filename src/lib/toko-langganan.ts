@@ -16,7 +16,7 @@ export type TagihanBaru = {
 
 /**
  * Buat tagihan untuk satu paket. Server sekaligus mencatat langganan
- * "menunggu bayar" (atau perpanjangan); aktifnya menunggu webhook Midtrans.
+ * "menunggu bayar" (atau perpanjangan); aktifnya menunggu webhook Xendit.
  */
 export const bayarPaket = (
   planId: string,

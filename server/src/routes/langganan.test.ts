@@ -186,9 +186,25 @@ const pesan = (alamatId: string, slotId: string) => ({
   const { panggil, klien, db, schema } = await skenario();
   /* Sengaja dimasukkan tidak urut harga, dan satu di antaranya sudah ditarik. */
   await db.insert(schema.subscriptionPlans).values([
-    { name: "Bulanan Rumah Besar", billingCycle: "bulanan", price: 80_000, pickupQuota: 16, isActive: false },
-    { name: "Mingguan Coba", billingCycle: "mingguan", price: 14_000, pickupQuota: 2 },
-    { name: "Bulanan Hemat", billingCycle: "bulanan", price: 25_000, pickupQuota: 4 },
+    {
+      name: "Bulanan Rumah Besar",
+      billingCycle: "bulanan",
+      price: 80_000,
+      pickupQuota: 16,
+      isActive: false,
+    },
+    {
+      name: "Mingguan Coba",
+      billingCycle: "mingguan",
+      price: 14_000,
+      pickupQuota: 2,
+    },
+    {
+      name: "Bulanan Hemat",
+      billingCycle: "bulanan",
+      price: 25_000,
+      pickupQuota: 4,
+    },
   ]);
 
   const r = await panggil("GET", "/api/langganan/paket", { sebagai: WARGA });
@@ -211,10 +227,14 @@ const pesan = (alamatId: string, slotId: string) => ({
   lulus("paket yang ditarik ikut terkirim dengan isActive false");
 
   /* Bentuknya harus persis yang dibaca layar — tak ada kolom yang terlewat. */
-  assert.deepEqual(
-    Object.keys(r.body.data[0]).sort(),
-    ["billingCycle", "id", "isActive", "name", "pickupQuota", "price"],
-  );
+  assert.deepEqual(Object.keys(r.body.data[0]).sort(), [
+    "billingCycle",
+    "id",
+    "isActive",
+    "name",
+    "pickupQuota",
+    "price",
+  ]);
   lulus("bentuk paket cocok dengan yang dibaca layar langganan");
 
   assert.equal(
@@ -269,7 +289,11 @@ const pesan = (alamatId: string, slotId: string) => ({
 
   assert.match(r.body.data.code, /^PY-INV-\d{4}$/);
   assert.equal(r.body.data.status, "pending");
-  assert.equal(r.body.data.perpanjangan, false, "ganti paket bukan perpanjangan");
+  assert.equal(
+    r.body.data.perpanjangan,
+    false,
+    "ganti paket bukan perpanjangan",
+  );
   lulus("tagihan ganti paket: kode terbit, status pending");
 
   /* Ganti pikiran: tagihan lama ditutup, bukan dibiarkan hidup — kode QRIS
@@ -311,14 +335,22 @@ const pesan = (alamatId: string, slotId: string) => ({
      menunggu-bayar punya end_date paling belakang, jadi pemilih langganan yang
      cuma mengurutkan tanggal akan memungutnya dan menutup gerbang pesan. */
   r = await panggil("GET", "/api/langganan/saya", { sebagai: WARGA });
-  assert.equal(r.body.data.status, "aktif", "yang dilaporkan harus yang berlaku");
+  assert.equal(
+    r.body.data.status,
+    "aktif",
+    "yang dilaporkan harus yang berlaku",
+  );
   assert.equal(r.body.data.planName, "Bulanan Rumah Tangga");
   assert.equal(r.body.data.bolehPesan, true);
   r = await panggil("POST", "/api/pesanan", {
     sebagai: WARGA,
     body: pesan(alamat.id, slot.id),
   });
-  assert.equal(r.status, 201, "masih boleh memesan walau ada tagihan menggantung");
+  assert.equal(
+    r.status,
+    201,
+    "masih boleh memesan walau ada tagihan menggantung",
+  );
   lulus("tagihan menggantung tidak menutup gerbang pesan");
 
   /* Perpanjang paket yang sama: periode disambung dari tanggal berakhir. */
@@ -338,17 +370,21 @@ const pesan = (alamatId: string, slotId: string) => ({
 
   /* Kanal: QRIS tanpa pilihan aplikasi, e-wallet & VA wajib dengan kanal. */
   assert.equal(
-    (await panggil("POST", "/api/langganan/bayar", {
-      sebagai: WARGA,
-      body: { planId: paketLain.id, method: "qris", channel: "GoPay" },
-    })).status,
+    (
+      await panggil("POST", "/api/langganan/bayar", {
+        sebagai: WARGA,
+        body: { planId: paketLain.id, method: "qris", channel: "GoPay" },
+      })
+    ).status,
     422,
   );
   assert.equal(
-    (await panggil("POST", "/api/langganan/bayar", {
-      sebagai: WARGA,
-      body: { planId: paketLain.id, method: "ewallet" },
-    })).status,
+    (
+      await panggil("POST", "/api/langganan/bayar", {
+        sebagai: WARGA,
+        body: { planId: paketLain.id, method: "ewallet" },
+      })
+    ).status,
     422,
   );
   lulus("QRIS menolak kanal; e-wallet tanpa kanal ditolak");
@@ -363,19 +399,23 @@ const pesan = (alamatId: string, slotId: string) => ({
   lulus("paket yang ditarik → 409 untuk warga yang belum memakainya");
 
   assert.equal(
-    (await panggil("POST", "/api/langganan/bayar", {
-      sebagai: WARGA,
-      body: {
-        planId: "99999999-9999-9999-9999-999999999999",
-        method: "qris",
-      },
-    })).status,
+    (
+      await panggil("POST", "/api/langganan/bayar", {
+        sebagai: WARGA,
+        body: {
+          planId: "99999999-9999-9999-9999-999999999999",
+          method: "qris",
+        },
+      })
+    ).status,
     404,
   );
   assert.equal(
-    (await panggil("POST", "/api/langganan/bayar", {
-      body: { planId: paketLain.id, method: "qris" },
-    })).status,
+    (
+      await panggil("POST", "/api/langganan/bayar", {
+        body: { planId: paketLain.id, method: "qris" },
+      })
+    ).status,
     401,
   );
   lulus("paket tak dikenal → 404; tanpa identitas → 401");
@@ -384,7 +424,7 @@ const pesan = (alamatId: string, slotId: string) => ({
 
 /* --- penyedia pembayaran --- */
 {
-  /* Tanpa kunci Midtrans, tidak ada tagihan yang dibuat. Gagal TERTUTUP:
+  /* Tanpa kunci Xendit, tidak ada tagihan yang dibuat. Gagal TERTUTUP:
      penyedia tiruan di produksi akan menandai lunas tanpa uang masuk. */
   const alat = await siapkan(null);
   await alat.db
@@ -398,7 +438,11 @@ const pesan = (alamatId: string, slotId: string) => ({
     sebagai: WARGA,
     body: { planId: paket.id, method: "qris" },
   });
-  assert.equal(r.status, 503, "tanpa penyedia harus 503, bukan tagihan pending");
+  assert.equal(
+    r.status,
+    503,
+    "tanpa penyedia harus 503, bukan tagihan pending",
+  );
   assert.equal(
     (await alat.db.select().from(alat.schema.payments)).length,
     0,
@@ -413,7 +457,7 @@ const pesan = (alamatId: string, slotId: string) => ({
      dibaca warga di layar riwayat dan dibawa ke pengurus RW. */
   const ditolak = {
     tagih: async () => {
-      throw new GalatBayar("Saldo GoPay tidak cukup.");
+      throw new GalatBayar("Saldo DANA tidak cukup.");
     },
     batalkan: async () => true,
   };
@@ -427,19 +471,19 @@ const pesan = (alamatId: string, slotId: string) => ({
 
   const r = await alat.panggil("POST", "/api/langganan/bayar", {
     sebagai: WARGA,
-    body: { planId: paket.id, method: "ewallet", channel: "GoPay" },
+    body: { planId: paket.id, method: "ewallet", channel: "DANA" },
   });
   assert.equal(r.status, 502, "penyedia bermasalah bukan salah warga");
   const [tagihan] = await alat.db.select().from(alat.schema.payments);
   assert.equal(tagihan.status, "failed");
-  assert.equal(tagihan.failureReason, "Saldo GoPay tidak cukup.");
+  assert.equal(tagihan.failureReason, "Saldo DANA tidak cukup.");
   assert.equal(tagihan.paidAt, null, "yang gagal tidak boleh bertanggal bayar");
   lulus("penyedia menolak → 502, tagihan failed menyimpan sebabnya");
   await alat.klien.close();
 }
 
 {
-  /* Kanal yang tidak dilayani Core API ditolak SEBELUM menulis, jadi riwayat
+  /* Kanal yang tidak dilayani Xendit ditolak SEBELUM menulis, jadi riwayat
      warga tidak dipenuhi tagihan gagal karena salah pilih. */
   const alat = await siapkan();
   await alat.db
@@ -451,7 +495,7 @@ const pesan = (alamatId: string, slotId: string) => ({
 
   const r = await alat.panggil("POST", "/api/langganan/bayar", {
     sebagai: WARGA,
-    body: { planId: paket.id, method: "ewallet", channel: "DANA" },
+    body: { planId: paket.id, method: "ewallet", channel: "GoPay" },
   });
   assert.equal(r.status, 422);
   assert.match(r.body.pesan, /QRIS/, "arahkan ke jalan yang bisa dipakai");
@@ -460,7 +504,7 @@ const pesan = (alamatId: string, slotId: string) => ({
     0,
     "salah pilih kanal tidak meninggalkan tagihan gagal",
   );
-  lulus("kanal tak dilayani (DANA) → 422 sebelum menulis, nol tagihan");
+  lulus("kanal tak dilayani (GoPay) → 422 sebelum menulis, nol tagihan");
 
   /* Yang dilayani: instruksi bayarnya ikut terkirim dan provider_ref tersimpan
      sebagai kunci idempoten webhook. */
@@ -472,7 +516,7 @@ const pesan = (alamatId: string, slotId: string) => ({
   assert.equal(ok.body.data.vaNumber, "8277081234567890");
   assert.equal(ok.body.data.qrUrl, null);
   const [tagihan] = await alat.db.select().from(alat.schema.payments);
-  assert.equal(tagihan.providerRef, `MT-${ok.body.data.code}`);
+  assert.equal(tagihan.providerRef, `XD-${ok.body.data.code}`);
   lulus("kanal dilayani → instruksi bayar terkirim, provider_ref tersimpan");
   await alat.klien.close();
 }

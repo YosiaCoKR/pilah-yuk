@@ -314,7 +314,7 @@ const FAQ: [string, string, string][] = [
   [
     "Langganan & pembayaran",
     "Pembayaran apa saja yang diterima?",
-    "QRIS, e-wallet (GoPay, OVO, DANA, ShopeePay), dan transfer virtual account bank. Langganan aktif otomatis begitu pembayaran terkonfirmasi.",
+    "QRIS (bisa dipindai dari GoPay, OVO, dan m-banking), e-wallet (DANA, ShopeePay, LinkAja), dan transfer virtual account bank. Langganan aktif otomatis begitu pembayaran terkonfirmasi.",
   ],
   [
     "Langganan & pembayaran",
@@ -334,7 +334,7 @@ const FAQ: [string, string, string][] = [
   [
     "Akun & channel",
     "Lupa kata sandi?",
-    "Di layar Masuk, pilih “Lupa kata sandi”, masukkan nomor HP, lalu ketik kode yang dikirim lewat SMS.",
+    "Di layar Masuk, pilih “Lupa kata sandi”, masukkan nomor HP, lalu ketik kode yang dikirim lewat WhatsApp.",
   ],
 ];
 

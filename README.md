@@ -19,12 +19,12 @@ Drizzle di atas Supabase Postgres (`server/`).
 Proyek masih dibangun lapis demi lapis, jadi penting diketahui sebelum
 menjalankannya:
 
-| Bagian | Keadaan |
-|---|---|
-| Frontend (`src/`) | **Semua layar berjalan di atas data tiruan** (`src/lib/mock.ts` + `src/lib/toko-*.ts`). Belum ada satu pun panggilan ke API. |
-| Backend (`server/`) | Jalan dan teruji: 18 tabel, 12 migrasi, ~324 pemeriksaan otomatis. |
-| Autentikasi | **Sementara** lewat header `x-user-id`, hanya terbuka kalau `AUTH_DEV_HEADER=1`. Verifikasi JWT Supabase Auth belum dipasang. |
-| Pembayaran | Midtrans Core API; tanpa `MIDTRANS_SERVER_KEY` endpoint bayar gagal tertutup (503), tidak meninggalkan tagihan menggantung. |
+| Bagian              | Keadaan                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend (`src/`)   | **Semua layar berjalan di atas data tiruan** (`src/lib/mock.ts` + `src/lib/toko-*.ts`). Belum ada satu pun panggilan ke API.   |
+| Backend (`server/`) | Jalan dan teruji: 18 tabel, 12 migrasi, ~324 pemeriksaan otomatis.                                                             |
+| Autentikasi         | **Sementara** lewat header `x-user-id`, hanya terbuka kalau `AUTH_DEV_HEADER=1`. Verifikasi JWT Supabase Auth belum dipasang.  |
+| Pembayaran          | Xendit Payments API v3; tanpa `XENDIT_SECRET_KEY` endpoint bayar gagal tertutup (503), tidak meninggalkan tagihan menggantung. |
 
 Artinya `npm run dev` menampilkan aplikasi utuh yang bisa diklik-klik tanpa
 perlu database sama sekali — penyambungan frontend ke API adalah pekerjaan
@@ -64,7 +64,7 @@ berikutnya.
   teks per pengangkutan yang sudah selesai (`src/app/(utama)/riwayat/`,
   `server/src/routes/riwayat.ts`).
 - **Panduan pilah sampah** — cari benda ("styrofoam", "kulit telur") dan
-  langsung dapat tong tujuannya, termasuk benda yang *sering dikira* masuk tong
+  langsung dapat tong tujuannya, termasuk benda yang _sering dikira_ masuk tong
   lain (`src/app/(utama)/panduan/`, tabel `waste_guide_items`).
 - **Gerbang langganan** — aturan "boleh memesan atau tidak" hidup di satu
   tempat dan ditegakkan ulang di server (402), bukan hanya dengan menonaktifkan
@@ -72,15 +72,15 @@ berikutnya.
 
 ## Tech stack
 
-| Kategori | Teknologi |
-|---|---|
-| Frontend | Next.js 16.4.3 (App Router, `cacheComponents`) · React 19.3.0 · Tailwind CSS 4.3.3 |
-| Backend | Elysia 1.4 di atas runtime Bun |
-| Database | Supabase PostgreSQL · Drizzle ORM 0.44 · drizzle-kit 0.31 |
-| Driver | `postgres` 3.4 (postgres-js) |
-| Pembayaran | Midtrans Core API (QRIS, e-wallet, VA bank) + webhook |
-| Pemeriksaan | PGlite 0.5 (Postgres in-process) · `node:assert` · tsx |
-| Bahasa | TypeScript 5.9 (`strict`) |
+| Kategori    | Teknologi                                                                          |
+| ----------- | ---------------------------------------------------------------------------------- |
+| Frontend    | Next.js 16.4.3 (App Router, `cacheComponents`) · React 19.3.0 · Tailwind CSS 4.3.3 |
+| Backend     | Elysia 1.4 di atas runtime Bun                                                     |
+| Database    | Supabase PostgreSQL · Drizzle ORM 0.44 · drizzle-kit 0.31                          |
+| Driver      | `postgres` 3.4 (postgres-js)                                                       |
+| Pembayaran  | Xendit Payments API v3 (QRIS, e-wallet, VA bank) + webhook                         |
+| Pemeriksaan | PGlite 0.5 (Postgres in-process) · `node:assert` · tsx                             |
+| Bahasa      | TypeScript 5.9 (`strict`)                                                          |
 
 Tidak ada framework test, state manager, atau component library tambahan —
 komponen UI dan store sesi ditulis sendiri di `src/components/` dan
@@ -93,7 +93,7 @@ komponen UI dan store sesi ditulis sendiri di `src/components/` dan
   pemeriksaan jalan di Node
 - **Supabase project** atau Postgres lain — hanya kalau mau menjalankan API di
   atas database sungguhan. Pemeriksaan tidak membutuhkannya.
-- **Midtrans Sandbox server key** — hanya kalau mau mencoba alur pembayaran
+- **Kunci Xendit mode Test** — hanya kalau mau mencoba alur pembayaran
 
 ## Instalasi
 
@@ -139,15 +139,18 @@ diperlukan untuk API:
 Semua environment variable milik API, di `server/.env` (nama saja — nilainya
 jangan pernah di-commit). Berkas `server/.env.example` adalah acuannya.
 
-| Variable | Guna | Wajib |
-|---|---|---|
-| `DATABASE_URL` | Connection string Supabase Postgres. Session pooler (port 5432) untuk migrasi. | ya |
-| `SUPABASE_URL` | Project Supabase, dipakai saat verifikasi token Auth masuk | belum |
-| `SUPABASE_SERVICE_ROLE_KEY` | Kunci service role Supabase | belum |
-| `PORT` | Port API | tidak (default `3001`) |
-| `AUTH_DEV_HEADER` | `1` membuka identitas lewat header `x-user-id`. **Hanya pengembangan lokal** — siapa pun yang tahu satu id warga bisa mengaku jadi warga itu. | pengembangan |
-| `MIDTRANS_SERVER_KEY` | Server key Midtrans Core API (pakai Sandbox dulu) | untuk pembayaran |
-| `MIDTRANS_PRODUKSI` | `1` = menagih ke Midtrans produksi (uang sungguhan). Kosong/`0` = sandbox. | tidak |
+| Variable                    | Guna                                                                                                                                          | Wajib                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `DATABASE_URL`              | Connection string Supabase Postgres. Session pooler (port 5432) untuk migrasi.                                                                | ya                     |
+| `SUPABASE_URL`              | Project Supabase, dipakai saat verifikasi token Auth masuk                                                                                    | belum                  |
+| `SUPABASE_SERVICE_ROLE_KEY` | Kunci service role Supabase                                                                                                                   | belum                  |
+| `PORT`                      | Port API                                                                                                                                      | tidak (default `3001`) |
+| `AUTH_DEV_HEADER`           | `1` membuka identitas lewat header `x-user-id`. **Hanya pengembangan lokal** — siapa pun yang tahu satu id warga bisa mengaku jadi warga itu. | pengembangan           |
+| `XENDIT_SECRET_KEY`         | Secret key Xendit. `xnd_development_…` = mode Test, `xnd_production_…` = uang sungguhan.                                                      | untuk pembayaran       |
+| `XENDIT_WEBHOOK_TOKEN`      | Webhook verification token dari dasbor Xendit                                                                                                 | untuk pembayaran       |
+| `APP_URL`                   | Alamat publik aplikasi, tujuan kembali dari aplikasi e-wallet                                                                                 | tidak                  |
+| `SEND_SMS_HOOK_SECRET`      | Secret Send SMS Hook Supabase (`v1,whsec_…`); hook di `/api/webhook/kirim-otp`                                                                | untuk daftar           |
+| `FONNTE_TOKEN`              | Token perangkat Fonnte — kode verifikasi dikirim lewat WhatsApp                                                                               | untuk daftar           |
 
 Frontend belum punya environment variable — belum ada yang dibaca dari
 `process.env` di `src/`.
@@ -190,17 +193,17 @@ curl http://localhost:3001/api/langganan/saya \
 Semua endpoint di bawah `/api` butuh identitas pemanggil. Daftar lengkap
 beserta arti tiap kode status ada di **[`server/README.md`](server/README.md)**.
 
-| Prefix | Isi |
-|---|---|
-| `/sehat` | Cek server hidup (tanpa identitas) |
-| `/api/alamat` | CRUD alamat jemput + penanda alamat utama |
-| `/api/slot-waktu` | Slot jam dan sisa kuota per tanggal |
-| `/api/pesanan` | Kirim, daftar, dan batalkan permintaan jemput |
-| `/api/langganan` | Paket, status + gerbang booking, tagihan, kuitansi, perpanjangan otomatis |
-| `/api/jadwal` | Jemput mendatang dan jadwal rutin (ubah, jeda, pengingat) |
-| `/api/riwayat` | Pengangkutan yang sudah berakhir + tanda terima teks |
-| `/api/channel` | Channel RT/RW: anggota, pengumuman, jadwal, diskusi |
-| `/api/webhook` | Notifikasi pembayaran dari Midtrans (bertanda tangan) |
+| Prefix                | Isi                                                                       |
+| --------------------- | ------------------------------------------------------------------------- |
+| `/sehat`              | Cek server hidup (tanpa identitas)                                        |
+| `/api/alamat`         | CRUD alamat jemput + penanda alamat utama                                 |
+| `/api/slot-waktu`     | Slot jam dan sisa kuota per tanggal                                       |
+| `/api/pesanan`        | Kirim, daftar, dan batalkan permintaan jemput                             |
+| `/api/langganan`      | Paket, status + gerbang booking, tagihan, kuitansi, perpanjangan otomatis |
+| `/api/jadwal`         | Jemput mendatang dan jadwal rutin (ubah, jeda, pengingat)                 |
+| `/api/riwayat`        | Pengangkutan yang sudah berakhir + tanda terima teks                      |
+| `/api/channel`        | Channel RT/RW: anggota, pengumuman, jadwal, diskusi                       |
+| `/api/webhook/xendit` | Notifikasi pembayaran dari Xendit (token `x-callback-token`)              |
 
 Kode status yang dipakai konsisten di semua rute: `401` belum masuk, `402`
 langganan belum aktif atau kuota habis, `404` tidak ditemukan (termasuk milik
@@ -233,7 +236,7 @@ sah.
 │   │   │   └── seed.ts      # Data acuan, aman dijalankan berulang
 │   │   ├── routes/          # Satu berkas per kelompok endpoint + test-nya
 │   │   ├── langganan.ts     # Gerbang langganan & ringkasan status
-│   │   └── pembayaran.ts    # Midtrans Core API
+│   │   └── pembayaran.ts    # Xendit Payments API v3
 │   ├── drizzle/             # 12 migrasi SQL + snapshot
 │   └── README.md            # Daftar endpoint lengkap & kode status
 │
@@ -252,13 +255,13 @@ cd server && npm test     # ~324 pemeriksaan
 
 Beberapa yang bisa dijalankan sendiri:
 
-| Perintah | Yang diperiksa |
-|---|---|
-| `npm run db:check` | Migrasi benar-benar jalan; constraint menggigit |
-| `npm run test:langganan` | Paket, status, tagihan, kuitansi, gerbang booking |
-| `npm run test:bayar` / `test:webhook` | Midtrans Core API + webhook idempoten |
-| `npm run test:rls` | Kebijakan RLS: warga tidak bisa membaca milik orang lain |
-| `npm run test:channel` | Channel RT/RW: anggota, pengumuman, diskusi |
+| Perintah                              | Yang diperiksa                                           |
+| ------------------------------------- | -------------------------------------------------------- |
+| `npm run db:check`                    | Migrasi benar-benar jalan; constraint menggigit          |
+| `npm run test:langganan`              | Paket, status, tagihan, kuitansi, gerbang booking        |
+| `npm run test:bayar` / `test:webhook` | Xendit Payments API + webhook idempoten                  |
+| `npm run test:rls`                    | Kebijakan RLS: warga tidak bisa membaca milik orang lain |
+| `npm run test:channel`                | Channel RT/RW: anggota, pengumuman, diskusi              |
 
 Frontend (dari root):
 

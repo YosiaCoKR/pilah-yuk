@@ -37,7 +37,8 @@ const BadanAturUlang = t.Object({
 /* Sama untuk nomor terdaftar maupun tidak — layar lupa sandi bukan alat
    untuk menebak nomor siapa yang punya akun. */
 const KODE_MUNGKIN_DIKIRIM = {
-  pesan: "Kalau nomor ini terdaftar, kode 6 angka sudah dikirim lewat SMS.",
+  pesan:
+    "Kalau nomor ini terdaftar, kode 6 angka sudah dikirim lewat WhatsApp.",
 };
 
 const BadanMasuk = t.Object({
@@ -152,7 +153,7 @@ export const ruteAkun = (
         /* Belum ada sesi: akunnya aktif setelah kode SMS diverifikasi. */
         return status(202, {
           data: { hp },
-          pesan: "Kode 6 angka sudah dikirim lewat SMS.",
+          pesan: "Kode 6 angka sudah dikirim lewat WhatsApp.",
         });
       },
       { body: BadanDaftar },

@@ -220,14 +220,14 @@ function LangkahKode({
         aria-live="polite"
         className="rounded-kartu border border-line bg-card p-3 text-[13px] leading-snug text-ink-2"
       >
-        Kode 6 angka sudah dikirim lewat SMS ke{" "}
+        Kode 6 angka sudah dikirim lewat WhatsApp ke{" "}
         <span className="font-semibold text-ink">{hp}</span>. Biasanya sampai
         dalam satu menit.
       </p>
 
       <Isian
         id={`${id}-kode`}
-        label="Kode dari SMS"
+        label="Kode dari WhatsApp"
         bantuan="Akunmu aktif begitu kodenya cocok."
         value={kode}
         onChange={(v) => {

@@ -17,6 +17,8 @@ import { ruteRiwayat } from "./routes/riwayat";
 import { ruteSlotWaktu } from "./routes/slot-waktu";
 import { ruteUmpanBalik } from "./routes/umpan-balik";
 import { ruteWebhookBayar } from "./routes/webhook-bayar";
+import { ruteKirimOtp } from "./routes/kirim-otp";
+import type { PengirimPesan } from "./kirim-otp";
 
 /**
  * `db` disuntik, bukan di-import sebagai singleton, supaya pemeriksaan bisa
@@ -25,8 +27,11 @@ import { ruteWebhookBayar } from "./routes/webhook-bayar";
 export function buatApp(
   db: Db,
   gateway?: Gateway,
-  midtransServerKey?: string,
+  /** Token verifikasi webhook dari dasbor Xendit. */
+  tokenWebhook?: string,
   akun?: PenyediaAkun,
+  /** Hook kirim kode WhatsApp: rahasia hook Supabase + pengirim Fonnte. */
+  otp: { rahasia?: string; kirim?: PengirimPesan } = {},
 ) {
   return (
     new Elysia()
@@ -102,7 +107,8 @@ export function buatApp(
           .use(rutePanduan(db))
           .use(ruteUmpanBalik(db))
           .use(ruteBantuan(db))
-          .use(ruteWebhookBayar(db, midtransServerKey)),
+          .use(ruteWebhookBayar(db, tokenWebhook))
+          .use(ruteKirimOtp(otp.rahasia, otp.kirim)),
       )
   );
 }
