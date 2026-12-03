@@ -35,8 +35,8 @@
   --color-alarm-tipis: #fbeae7;
 
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), var(--font-jakarta), ui-sans-serif,
-    sans-serif;
+  --font-display:
+    var(--font-archivo), var(--font-jakarta), ui-sans-serif, sans-serif;
 
   /* printed-card corners, not SaaS pills */
   --radius-kartu: 3px;
@@ -123,5 +123,30 @@ body {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/*
+  Garis langkah di landing yang tergambar mengikuti scroll. Murni CSS
+  (scroll-driven animation); browser yang belum mendukungnya melihat garis
+  utuh, jadi tidak ada yang hilang.
+*/
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .garis-gulir {
+      transform-origin: left;
+      animation: tarik-garis linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+  }
+}
+
+@keyframes tarik-garis {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }

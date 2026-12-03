@@ -1,0 +1,6 @@
+# Adegan three.js dibangun sebagai closure: renderer, scene, dan loop berbagi
+# state yang sama. Memecahnya demi batas 50 baris hanya memindahkan state itu
+# ke parameter yang dioper ke sana kemari.
+rules:
+  LOC001: ignore
+  PARAM001: ignore

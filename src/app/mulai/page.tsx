@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChipSampah, Kartu, Perforasi } from "@/components/primitif";
 import { TombolLink } from "@/components/tombol";
 import { Merek } from "@/components/merek";
-import { WASTE_CATEGORIES, WASTE_COLOR } from "@/lib/mock";
+import { PilahGulir } from "@/components/landing/pilah-gulir";
 
 export const metadata = {
   title: "Pilah Yuk — sampah rumahmu dijemput di jam yang kamu pilih",
@@ -44,8 +44,7 @@ export default function Mulai() {
     <div className="min-h-dvh">
       <Atas />
       <main>
-        <Pembuka />
-        <EmpatTong />
+        <PilahGulir />
         <CaraKerja />
         <UntukPengurus />
         <Ajakan />
@@ -85,104 +84,45 @@ function Atas() {
   );
 }
 
-function Pembuka() {
-  return (
-    <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-10 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:px-8 lg:pb-24 lg:pt-20">
-      <div>
-        <h1
-          style={LEBAR}
-          className="font-display text-[clamp(2.4rem,5vw,3.9rem)] font-extrabold leading-[0.98] tracking-[-0.02em]"
-        >
-          Sampah rumahmu dijemput, di jam yang kamu pilih.
-        </h1>
-        <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-ink-2">
-          Pesan jemput dari HP, petugas RW datang ke depan rumah. Atur jadwal
-          rutin sekali, pengingatnya datang sendiri sebelum petugas tiba.
-        </p>
-        <div className="mt-8 flex flex-wrap gap-2">
-          <TombolLink href="/daftar" className="min-h-13 px-6 text-[16px]">
-            Daftar pakai nomor HP
-          </TombolLink>
-          <TombolLink
-            href="/masuk"
-            varian="garis"
-            className="min-h-13 px-6 text-[16px]"
-          >
-            Masuk
-          </TombolLink>
-        </div>
-      </div>
-
-      <TiketContoh />
-    </section>
-  );
-}
-
-function EmpatTong() {
-  return (
-    <section aria-labelledby="tong" className="border-y border-line bg-card">
-      <div className="mx-auto max-w-6xl px-4 py-14 lg:px-8 lg:py-20">
-        <h2 id="tong" style={LEBAR} className={JUDUL}>
-          Empat tong, satu kebiasaan
-        </h2>
-        <p className="mt-2 max-w-[56ch] text-[15px] leading-relaxed text-ink-2">
-          Saat memesan, kamu memilih jenis sampahnya. Petugas tahu apa yang
-          diangkut, dan yang sudah terpilah langsung bisa didaur ulang.
-        </p>
-        <ul className="mt-10 grid gap-px overflow-hidden rounded-kartu border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {WASTE_CATEGORIES.map((k) => (
-            <li key={k.key} className="bg-card">
-              {/* Warna tong di sini memang datanya: ia menandai jenis. */}
-              <span
-                aria-hidden
-                className="block h-10 lg:h-16"
-                style={{ background: WASTE_COLOR[k.key] }}
-              />
-              <div className="p-5">
-                <p
-                  style={LEBAR}
-                  className="font-display text-[22px] font-extrabold"
-                >
-                  {k.name}
-                </p>
-                <p className="mt-1 text-[14px] font-semibold">
-                  {k.description}
-                </p>
-                <p className="mt-3 text-[14px] leading-snug text-ink-2">
-                  {k.handlingTip}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
 function CaraKerja() {
   return (
     <section
       id="cara"
       aria-labelledby="judul-cara"
-      className="mx-auto max-w-6xl scroll-mt-4 px-4 py-14 lg:px-8 lg:py-20"
+      className="scroll-mt-4 border-t border-line bg-card"
     >
-      <h2 id="judul-cara" style={LEBAR} className={JUDUL}>
-        Dari pesan sampai diangkut
-      </h2>
-      <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
-        {LANGKAH.map((l, i) => (
-          <li key={l.judul} className="border-t-2 border-ink pt-4">
-            <span className="angka text-[40px] font-extrabold leading-none text-hijau">
-              {i + 1}
-            </span>
-            <p className="mt-3 text-[18px] font-bold">{l.judul}</p>
-            <p className="mt-1.5 max-w-[38ch] text-[15px] leading-relaxed text-ink-2">
-              {l.isi}
-            </p>
-          </li>
-        ))}
-      </ol>
+      <div className="mx-auto grid max-w-6xl gap-12 px-4 py-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-20 lg:px-8 lg:py-24">
+        <div>
+          <h2 id="judul-cara" style={LEBAR} className={JUDUL}>
+            Dari pesan sampai diangkut
+          </h2>
+          <ol className="mt-10 space-y-10">
+            {LANGKAH.map((l, i) => (
+              <li key={l.judul} className="relative pt-5">
+                {/* Garisnya tergambar mengikuti scroll (CSS, lihat globals). */}
+                <span
+                  aria-hidden
+                  className="garis-gulir absolute inset-x-0 top-0 h-0.5 bg-ink"
+                />
+                <div className="flex gap-5">
+                  <span className="angka w-8 shrink-0 text-[40px] font-extrabold leading-none text-hijau">
+                    {i + 1}
+                  </span>
+                  <div>
+                    <p className="text-[18px] font-bold">{l.judul}</p>
+                    <p className="mt-1.5 max-w-[46ch] text-[15px] leading-relaxed text-ink-2">
+                      {l.isi}
+                    </p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="lg:sticky lg:top-24 lg:self-start lg:pt-16">
+          <TiketContoh />
+        </div>
+      </div>
     </section>
   );
 }
@@ -262,8 +202,8 @@ function Kaki() {
 /** Bentuk yang sama dengan KartuJemput di Beranda — yang nanti warga lihat. */
 function TiketContoh() {
   return (
-    <figure className="mx-auto w-full max-w-sm lg:max-w-md">
-      <Kartu className="overflow-hidden motion-safe:animate-[terbit_.6s_cubic-bezier(.2,.8,.2,1)_.15s_both]">
+    <figure className="mx-auto w-full max-w-sm lg:w-96">
+      <Kartu className="overflow-hidden">
         <div className="flex items-start justify-between gap-3 p-5 pb-4">
           <div>
             <p className="text-[13px] font-semibold text-ink-2">
