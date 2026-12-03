@@ -12,7 +12,7 @@ import {
 } from "@/lib/akun";
 import { kirim as kirimApi } from "@/lib/kirim";
 import { Isian, Kartu, KotakGalat } from "../primitif";
-import { Tombol, TombolLink } from "../tombol";
+import { Tombol } from "../tombol";
 import { IkonCentang } from "../ikon";
 
 /* Mayoritas pendaftar warga biasa, jadi itu bawaannya — pengurus cukup
@@ -276,12 +276,24 @@ function Selesai({ nama, peran }: Pick<IsiDaftar, "nama" | "peran">) {
             : "Sekarang pesan jemput pertamamu, atau gabung dulu ke channel RT/RW sesuai alamat rumah."}
         </p>
         <div className="mt-5 space-y-2">
-          <TombolLink href={pengurus ? "/channel" : "/pesan"} lebar>
+          {/* Muat ulang penuh, bukan <Link>: sesi baru terpasang, tapi cache
+              router masih menyimpan halaman versi tamu. Lihat FormMasuk. */}
+          <Tombol
+            lebar
+            onClick={() =>
+              window.location.assign(pengurus ? "/channel" : "/pesan")
+            }
+          >
             {pengurus ? "Buka channel" : "Pesan jemput"}
-          </TombolLink>
-          <TombolLink href="/" varian="garis" lebar>
+          </Tombol>
+          <Tombol
+            varian="garis"
+            lebar
+            /* eslint-disable-next-line @next/next/no-location-assign-relative-destination -- router.push memakai cache versi tamu; lihat komentar di atas */
+            onClick={() => window.location.assign("/")}
+          >
             Ke halaman utama
-          </TombolLink>
+          </Tombol>
         </div>
       </Kartu>
     </div>

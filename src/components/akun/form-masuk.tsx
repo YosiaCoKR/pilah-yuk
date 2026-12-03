@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   GALAT_JARINGAN,
   normalkanHp,
@@ -18,7 +17,6 @@ const KOSONG: IsiMasuk = { hp: "", sandi: "" };
 export function FormMasuk() {
   const id = useId();
   const [isi, setIsi] = useState<IsiMasuk>(KOSONG);
-  const router = useRouter();
   const [galatForm, setGalatForm] = useState<string | null>(null);
   /* Sama seperti form daftar: validasi menunggu tombol ditekan supaya warga
      tidak ditegur di huruf pertama. */
@@ -51,8 +49,12 @@ export function FormMasuk() {
     setMengirim(false);
     if (!h.ok) return setGalatForm(h.pesan);
     /* Langsung ke beranda — tidak ada kartu "berhasil" yang harus ditutup
-       dulu. `replace` supaya tombol kembali tidak membuka layar masuk lagi. */
-    router.replace("/");
+       dulu. `replace` supaya tombol kembali tidak membuka layar masuk lagi.
+       Muat ulang penuh, bukan router.replace: cache router di browser masih
+       menyimpan halaman versi tamu (landing di `/`, lempar-ke-/masuk di
+       halaman lain) selama 5 menit — itu yang membuat warga "balik ke awal"
+       padahal sesinya sudah terpasang. Sama seperti TombolKeluar. */
+    window.location.replace("/");
   }
 
   return (
