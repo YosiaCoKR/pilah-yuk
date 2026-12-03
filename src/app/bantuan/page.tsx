@@ -13,7 +13,7 @@ export default async function BantuanPage() {
         keterangan="Pertanyaan yang sering ditanyakan"
         kembali="/profil"
       />
-      <main className="space-y-7 px-4 pb-10 pt-5">
+      <main className="mx-auto max-w-screen-sm space-y-7 px-4 pb-10 pt-5">
         <DaftarFaq channel={channel} />
       </main>
     </>

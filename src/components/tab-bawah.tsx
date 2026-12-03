@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Merek } from "./merek";
+import { TombolLink } from "./tombol";
 import {
   IkonBeranda,
   IkonChannel,
@@ -18,13 +20,20 @@ const TAB = [
   { href: "/profil", label: "Profil", Ikon: IkonProfil },
 ];
 
+/**
+ * Satu menu, dua bentuk: tab bawah di HP, sidebar kiri di layar lebar (lg).
+ * Satu elemen <nav> saja supaya pembaca layar tidak menemukan dua menu.
+ */
 function Rangka({ path }: { path: string | null }) {
   return (
     <nav
       aria-label="Menu utama"
-      className="sticky bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:order-first lg:top-0 lg:flex lg:h-dvh lg:w-60 lg:shrink-0 lg:flex-col lg:gap-6 lg:border-r lg:border-t-0 lg:px-3 lg:py-5"
     >
-      <ul className="mx-auto flex max-w-screen-sm">
+      <div className="hidden px-2 lg:block">
+        <Merek />
+      </div>
+      <ul className="mx-auto flex max-w-screen-sm lg:mx-0 lg:max-w-none lg:flex-col lg:gap-0.5">
         {TAB.map(({ href, label, Ikon }) => {
           const aktif =
             path === null
@@ -37,17 +46,24 @@ function Rangka({ path }: { path: string | null }) {
               <Link
                 href={href}
                 aria-current={aktif ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
-                  aktif ? "text-hijau" : "text-ink-3"
+                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-kartu lg:px-3 lg:text-[15px] ${
+                  aktif
+                    ? "text-hijau lg:bg-hijau-tipis"
+                    : "text-ink-3 lg:text-ink-2 lg:hover:bg-paper"
                 }`}
               >
-                <Ikon className="size-[22px]" />
+                <Ikon className="size-[22px] lg:size-5" />
                 {label}
               </Link>
             </li>
           );
         })}
       </ul>
+      <div className="hidden px-2 lg:block">
+        <TombolLink href="/pesan" lebar>
+          Pesan jemput
+        </TombolLink>
+      </div>
     </nav>
   );
 }

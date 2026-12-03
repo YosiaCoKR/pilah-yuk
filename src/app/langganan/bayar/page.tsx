@@ -43,7 +43,7 @@ async function Isi({
 
   if (!paket) {
     return (
-      <main className="px-4 pb-10 pt-5">
+      <main className="mx-auto max-w-screen-sm px-4 pb-10 pt-5">
         <Kartu className="p-6 text-center">
           <p className="text-[15px] font-semibold">Paketnya belum dipilih</p>
           <p className="mt-1 text-[13px] leading-snug text-ink-2">

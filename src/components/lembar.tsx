@@ -35,7 +35,7 @@ export function Lembar({
         // Click on the backdrop (the dialog element itself) dismisses.
         if (e.target === ref.current) onTutup();
       }}
-      className="m-0 mt-auto w-full max-w-screen-sm place-self-end rounded-t-xl border border-line bg-card p-0 text-ink backdrop:bg-ink/40 sm:mx-auto sm:mb-0"
+      className="m-0 mt-auto w-full max-w-screen-sm place-self-end rounded-t-xl border border-line bg-card p-0 text-ink backdrop:bg-ink/40 sm:mx-auto sm:mb-0 lg:m-auto lg:max-w-lg lg:place-self-center lg:rounded-xl"
     >
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <h2 className="text-[16px] font-bold">{judul}</h2>
