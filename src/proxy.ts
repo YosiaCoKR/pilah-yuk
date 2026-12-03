@@ -30,7 +30,17 @@ export async function proxy(request: NextRequest) {
 
   /* Panggilan inilah yang memicu penyegaran token — tanpa ini setAll di
      atas tidak pernah jalan. Jangan sisipkan kode di antaranya. */
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  /* Tamu di `/` melihat landing page (URL tetap `/`); yang sudah masuk
+     melihat Beranda. Cookie hasil penyegaran ikut dibawa. */
+  if (!user && request.nextUrl.pathname === "/") {
+    const landing = NextResponse.rewrite(new URL("/mulai", request.url));
+    response.cookies.getAll().forEach((c) => landing.cookies.set(c));
+    return landing;
+  }
 
   return response;
 }
