@@ -2,7 +2,7 @@ import Link from "next/link";
 import { IkonLanjut } from "@/components/ikon";
 import { Kartu, Label } from "@/components/primitif";
 import { IsiProfil } from "@/components/profil/isi-profil";
-import { TombolLink } from "@/components/tombol";
+import { TombolKeluar } from "@/components/akun/tombol-keluar";
 import { akunku, alamatku } from "@/lib/data";
 
 export const metadata = { title: "Profil — Pilah Yuk" };
@@ -61,9 +61,7 @@ export default async function ProfilPage() {
         </Kartu>
       </section>
 
-      <TombolLink href="/masuk" varian="garis" lebar>
-        Keluar
-      </TombolLink>
+      <TombolKeluar />
     </main>
   );
 }
